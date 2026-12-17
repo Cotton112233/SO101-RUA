@@ -1,0 +1,25 @@
+# Local captures, hardware calibration and experiment history
+/diagnostics/
+/calibration/
+/archive/
+/sim/preview_*.png
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.log
+
+# Local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+*.local.toml
+*.local.yaml
+*.local.json
+gitleaks-report.*

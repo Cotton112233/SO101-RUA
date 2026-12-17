@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+# MuJoCo pose names in generated keyframes. Keep scanning the rest of the XML.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''(^|[/\\])sim[/\\]scene_so101_desk\.xml$''']
+regexes = ['''^green_cand(1_p65|3_p58)_r0$''']

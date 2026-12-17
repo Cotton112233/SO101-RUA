@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SO-101 · 从臂运动学回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#17324a;font:14px/1.55 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:3vh 3vw}header,.bar,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}
+h1{font-size:26px;margin:4px 0 18px;letter-spacing:.02em}h2{font-size:16px;margin:0}small,.muted{color:#5e7283;font-size:12px}
+em{font:600 12px system-ui;color:#147669;letter-spacing:.09em}section{background:white;border-radius:16px;box-shadow:0 4px 18px #15365509;overflow:hidden;padding:20px}
+.grid{display:grid;grid-template-columns:1.6fr minmax(340px,1fr);gap:16px}button,select{background:#f0f4f7;padding:7px 12px;color:#254761;font:inherit;border:0;border-radius:7px;cursor:pointer}button:hover,select:hover{background:#dce9ee}
+#play{min-width:72px;background:#086f67;color:white}#view{position:relative;height:clamp(320px,49vh,590px)}canvas{width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+.hint{position:absolute;bottom:6px;left:0;pointer-events:none}input{accent-color:#08776a;flex:1;min-width:100px;width:100%;margin:12px 0}
+table{width:100%;border-collapse:collapse;text-align:right}td,th{padding:11px 2px;border-bottom:1px solid #e8eff1}td:first-child,th:first-child{text-align:left}
+th{font-size:12px;color:#567184;font-weight:400}td:nth-child(2){font-weight:bold}td button{padding:3px 6px;font-size:13px}tr.warn td:nth-child(3){color:#ad5f05;background:#fff3d9}tr.lim td:nth-child(2){color:#a54814;background:#fff0e9}
+#xyz{display:flex;justify-content:space-between;background:#edf8f6;border-radius:9px;padding:14px 12px;margin:10px 0 14px;font:600 17px/1.4 Consolas,monospace;color:#126a61}
+footer{margin-top:15px;font-size:13px;color:#536b7e;overflow-wrap:anywhere}p{margin:12px 0}.sep{margin:20px 0 6px}#meta{font-size:13px}#stamp{font-family:Consolas,monospace}
+@media(max-width:860px){.grid{grid-template-columns:1fr}section{padding:15px}h1{font-size:21px}header{margin-bottom:12px}}
+</style>
+<main>
+<header><div><em>GEOGRASP　/　08　·　SO-101</em><h1>从臂运动学回放</h1></div><div id="meta"></div></header>
+<div class="grid">
+<section>
+<div class="bar"><h2>底座坐标系</h2><div><button id="fit" aria-pressed="true">显示全程范围</button> <button id="home">斜视</button> <button id="topView">俯视</button> <button id="side">侧视</button></div></div>
+<div id="view"><canvas id="arm"></canvas><small class="hint">拖动旋转 · 网格 100 mm · 末端轴 <b style="color:#c45436">X</b> / <b style="color:#118363">Y</b> / <b style="color:#366ac3">Z</b></small></div>
+<input type="range" min="0" value="0" step="1" id="seek" aria-label="帧">
+<div class="controls"><button id="play">播放</button><select id="rate" aria-label="速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select><span id="stamp"></span><small id="idx"></small></div>
+</section>
+<section><div class="bar"><h2>关节读数</h2><small>点击跨度跳到相对起点变化最大处</small></div>
+<table><thead><tr><th>关节</th><th>当前值</th><th>编码器</th><th>全程跨度</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="muted">浅黄表示读数超出原标定范围，浅橙表示角度超出模型范围。回放保留原角度，夹爪开度沿用记录的百分比。</p>
+<h2 class="sep">模型末端参考点 <small>mm</small></h2><div id="xyz"></div>
+<div class="muted">使用前五轴计算 gripperframe。夹爪开度单独显示。底座与桌面尚未对齐，实际抓取中心偏置待测。</div>
+</section></div>
+<footer>离线回放，不连接设备。模型位置仅供核对动作，不能直接用作抓取坐标。<br><span id="file"></span></footer>
+</main>
+<script>
+"use strict";
+const D=__RECORD__, $=id=>document.getElementById(id), canvas=$('arm'),ctx=canvas.getContext('2d');
+const N=D.time.length, end=D.time[N-1], labels=['底座旋转','肩部俯仰','肘部屈伸','腕部俯仰','腕部旋转','夹爪开度'];
+$('meta').textContent=[D.port,N+' 帧',D.torqueOff?'记录中六轴力矩均关闭':'存在力矩开启记录',D.mismatch?'参数不符':'参数读回一致'].join('　·　');
+$('file').textContent=D.source;
+$('seek').max=N-1;
+const rows=labels.map((name,k)=>{
+ const r=$('rows').insertRow(),unit=k===5?'%':'°';
+ r.insertCell().textContent=name;
+ const value=r.insertCell(),raw=r.insertCell(), b=document.createElement('button');
+ b.textContent=D.span[k].toFixed(1)+unit;
+ const delta=i=>Math.abs(D.q[i][k]-D.q[0][k]);
+ const peak=D.time.reduce((p,t,i)=>delta(i)>delta(p)?i:p,0);
+ b.title='跳到相对起点变化最大的一帧';
+ b.onclick=()=>jump(peak); r.insertCell().append(b);
+ return i=>{value.textContent=D.q[i][k].toFixed(1)+unit;raw.textContent=D.ticks[i][k];
+ r.classList.toggle('warn',D.outside[i][k]);r.classList.toggle('lim',!!D.model[i][k]);};
+});
+let yaw=.5,pitch=.38,frame=0,drag=null,playing=false,last=0,clock=0,raf;
+let bounds=null,focusArm=true;
+function fit(rot){
+ let minX=-140,maxX=160,minY=-260,maxY=65;
+ for(const frame of D.points)for(const v of frame){
+ const [x,y]=rot(v);minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+ return [minX,maxX,minY,maxY];
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const rot=([x,y,z])=>[c*x+s*y,sp*(s*x-c*y)-cp*z];
+ const p=D.points[frame], [minX,maxX,minY,maxY]=bounds||(bounds=fit(rot));
+ const scale=Math.min((w-80)/Math.max(500,maxX-minX),(h-86)/Math.max(405,maxY-minY));
+ const focus=p.map(rot);
+ const limit=(k,sz,mid)=>Math.max(Math.max(...focus.map(r=>r[k]))-sz/2,Math.min(mid,Math.min(...focus.map(r=>r[k]))+sz/2));
+ const extent=k=>Math.max(...focus.map(r=>r[k]))-Math.min(...focus.map(r=>r[k]));
+ const size=focusArm?Math.min((w-80)/Math.max(420,extent(0)),(h-86)/Math.max(290,extent(1))):scale;
+ const cx=focusArm?limit(0,(w-80)/size,85):(maxX+minX)/2;
+ const cy=focusArm?limit(1,(h-86)/size,-110):(maxY+minY)/2;
+ const point=v=>{const [x,y]=rot(v);return [w/2+(x-cx)*size,h/2-12+(y-cy)*size];};
+ function line(a,b,color,width){ctx.beginPath();ctx.moveTo(...point(a));ctx.lineTo(...point(b));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.stroke();}
+ function dot(a,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(...point(a),r,0,Math.PI*2);ctx.fill();}
+ function label(a,msg,color){const [x,y]=point(a);ctx.font='bold 12px system-ui';ctx.fillStyle=color;ctx.fillText(msg,x+7,y-7);}
+ for(let i=-500;i<=500;i+=100){line([i,-500,0],[i,500,0],'#e2eaee',1);line([-500,i,0],[500,i,0],'#e2eaee',1);}
+ const colors=['#ce563b','#0d9769','#3c71d1'];
+ [[100,0,0],[0,100,0],[0,0,100]].forEach((v,k)=>{line(p[0],v,colors[k],1.6);label(v,'XYZ'[k],colors[k]);});
+ for(let i=1;i<=6;i++){line(p[i-1],p[i],'#fff',15);line(p[i-1],p[i],i==6?'#15897d':'#254761',10);}
+ for(let i=0;i<=6;i++){dot(p[i],9,'white');dot(p[i],7,i==6?'#128076':'#284a69');dot(p[i],2.5,'white');}
+ for(let i=0;i<3;i++){line(p[6],p[7+i],colors[i],3);dot(p[7+i],3,colors[i]);}
+}
+function show(i){
+ frame=i;$('seek').value=i;rows.forEach(render=>render(i));
+ $('stamp').textContent=D.time[i].toFixed(2)+' / '+end.toFixed(2)+' s';
+ $('idx').textContent=(i+1)+' / '+N+' 帧';
+ $('xyz').replaceChildren(...D.points[i][6].map((v,k)=>{const a=document.createElement('span');a.textContent='XYZ'[k]+' '+v.toFixed(1);return a;}));
+ draw();
+}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='播放';}
+function jump(i){pause();show(i);}
+function tick(now){
+ if(!playing)return;
+ clock+=Math.max(0,now-last)*Number($('rate').value)/1000;last=now;
+ let next=frame;while(next<N-1&&D.time[next+1]<=clock)next++;
+ if(next!==frame)show(next);
+ if(frame===N-1)pause();else raf=requestAnimationFrame(tick);
+}
+$('play').onclick=()=>{
+ if(playing){pause();return;}
+ if(frame===N-1)show(0);
+ clock=D.time[frame];last=performance.now();playing=true;$('play').textContent='暂停';raf=requestAnimationFrame(tick);
+};
+$('seek').oninput=e=>jump(Number(e.target.value));
+function view(y,p){yaw=y;pitch=p;bounds=null;draw();}
+$('home').onclick=()=>view(.5,.38);
+$('fit').onclick=()=>{focusArm=!focusArm;$('fit').textContent=focusArm?'显示全程范围':'跟随当前姿态';$('fit').setAttribute('aria-pressed',String(focusArm));draw();};
+$('topView').onclick=()=>view(0,Math.PI/2);
+$('side').onclick=()=>view(0,0);
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch];};
+canvas.onpointermove=e=>{if(drag)view(drag[2]+(e.clientX-drag[0])*.009,Math.max(-1.57,Math.min(1.57,drag[3]+(e.clientY-drag[1])*.009)));};
+canvas.onlostpointercapture=()=>{drag=null;};
+window.addEventListener('resize',draw);
+show(0);
+</script></html>
