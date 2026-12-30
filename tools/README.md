@@ -97,7 +97,7 @@
 
 ### 12 MuJoCo 1:1 真实场景重建预览
 
-双击 [12-MuJoCo场景预览.cmd](12-MuJoCo场景预览.cmd)（调用 WSL 内的 `mujoco-3.13.0/bin/simulate`）。由 [build_mujoco_scene.py](../scripts/build_mujoco_scene.py) 根据当前标定文件自动生成 [sim/scene_so101_desk.xml](../sim/scene_so101_desk.xml)：
+双击 [12-MuJoCo场景预览.cmd](12-MuJoCo场景预览.cmd)（默认调用 WSL 内的 `$HOME/.local/mujoco/mujoco-3.13.0/bin/simulate`，可在 WSL 环境中用 `MUJOCO_SIMULATE` 指定可执行文件）。由 [build_mujoco_scene.py](../scripts/build_mujoco_scene.py) 根据当前标定文件自动生成 [sim/scene_so101_desk.xml](../sim/scene_so101_desk.xml)：
 
 - 完整还原白臂黑舵机 STL、28 点实测底座外参、`ID 46` 舵机贴纸、30 mm 物理自由刚体三色木块、50 mm 空心棕色胶带圈（24 段碰撞围壁）及实测 `world_cam` / `aux_cam` 相机外参；
 - 窗口中按 `[` / `]` 可切换真实世界相机视角，左侧 **Keyframes** 面板可一键加载 `red/green/blue/far_corner` 的斜向准备与抓取姿态及 `ring_hover`/`ring_drop` 检查干涉；启动时选 `2` 可先用双目刷新当前实时木块位置。
@@ -106,13 +106,13 @@
 
 ### 1. 核验标定板 PDF
 ```powershell
-python E:\LeRobot_SO-101\GeoGrasp\boards\generate_boards_v2.py --verify
+python .\boards\generate_boards_v2.py --verify
 ```
 
 ### 2. 双目三维定位桌面物体与舵机二维码（ID 46）
 ```powershell
-python E:\LeRobot_SO-101\GeoGrasp\scripts\locate.py `
-  --dual-planes E:\LeRobot_SO-101\GeoGrasp\calibration\world_plane.json E:\LeRobot_SO-101\GeoGrasp\calibration\aux_plane.json `
+python .\scripts\locate.py `
+  --dual-planes .\calibration\world_plane.json .\calibration\aux_plane.json `
   --block-height-mm 30 --ring-height-mm 50
 ```
 
@@ -123,12 +123,12 @@ python E:\LeRobot_SO-101\GeoGrasp\scripts\locate.py `
 2. 用主臂/手扶让从臂夹住该积木（可按 `H` 锁力保持稳态），按 `Space` 采样；
 3. 换 2–3 个桌面位置重复后，按 `Enter` 生成 `calibration/arm_tcp_offset.json`。
 ```powershell
-python E:\LeRobot_SO-101\GeoGrasp\scripts\calibrate_arm.py --mode offset
+python .\scripts\calibrate_arm.py --mode offset
 ```
 
 **步骤 B：采 12–18 个工作区位姿，建立“夹头 3D → 5 轴关节角”映射（约 3 分钟）**
 在抓放区域均匀移动从臂（含贴近桌面抓取高度与 `~60 mm` 悬停高度），每点按 `H` 锁力（手离视野）→ 按 `Space` 采点，最后按 `Enter` 通过 LOOCV 自动择优生成 `calibration/arm_handeye.json`：
 ```powershell
-python E:\LeRobot_SO-101\GeoGrasp\scripts\calibrate_arm.py --mode map
+python .\scripts\calibrate_arm.py --mode map
 ```
 

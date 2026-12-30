@@ -1,30 +1,45 @@
-"""GeoGrasp's planner and stereo detector on CC Switch's 0.12F route."""
+"""Planner and stereo detector for a configured Responses API endpoint."""
 import json
+import os
 import socket
+from urllib.parse import urlsplit
 
 import requests
 
 from camera_tools import jpeg
 from llm_goal_parser import ModelUnavailableError
 from scene_state import StereoGrounder
+from rua_config import LOCAL
 
 
-MODEL = "ccs-openai-8/gpt-6.3-astra"
-CCS = ("127.0.0.1", 15721)
+MODEL = LOCAL.get("astra_model", "").strip()
+BASE_URL = LOCAL.get("astra_base_url", "").strip().rstrip("/")
 REASONING_EFFORT = "medium"
+
+
+def endpoint():
+    url = urlsplit(BASE_URL)
+    if not MODEL or not url.hostname or url.username is not None or url.query or url.fragment:
+        raise ModelUnavailableError("请在 rua.local.json 设置 astra_base_url 和 astra_model")
+    if url.scheme != "https" and not (url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1", "::1")):
+        raise ModelUnavailableError("模型服务必须使用 HTTPS 或本机回环地址")
+    return url.hostname, url.port or (443 if url.scheme == "https" else 80)
 
 
 def _respond(instructions, inputs, *, request_timeout=90, **options):
     payload = dict(model=MODEL, instructions=instructions, input=inputs,
                    reasoning={"effort": REASONING_EFFORT}, store=False, stream=True, **options)
-    # CC Switch resolves the provider key locally. Never forward camera images via a system proxy.
+    endpoint()
+    token = os.getenv("RUA_API_KEY") or LOCAL.get("astra_proxy_token")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    # Do not forward camera frames through system proxy settings or redirects.
     with requests.Session() as client:
         client.trust_env = False
-        with client.post(f"http://{CCS[0]}:{CCS[1]}/v1/responses", json=payload,
-                         headers={"Authorization": "Bearer PROXY_MANAGED"},
+        with client.post(f"{BASE_URL}/responses", json=payload,
+                         headers=headers, allow_redirects=False,
                          timeout=(3, request_timeout), stream=True) as response:
-            if not response.ok:
-                raise ModelUnavailableError(f"CCS 0.12F HTTP {response.status_code}: {response.text[:240]}")
+            if not 200 <= response.status_code < 300:
+                raise ModelUnavailableError(f"Responses API HTTP {response.status_code}: {response.text[:240]}")
             for line in response.iter_lines():
                 if not line.startswith(b"data: {"):
                     continue
@@ -33,8 +48,8 @@ def _respond(instructions, inputs, *, request_timeout=90, **options):
                     return event["response"]["output"]
                 if event["type"] in ("response.failed", "response.incomplete", "error"):
                     error = event.get("response", {}).get("error") or event
-                    raise ModelUnavailableError(f"CCS 0.12F: {error.get('message') or event['type']}")
-    raise ModelUnavailableError("CCS 0.12F 未返回完整结果")
+                    raise ModelUnavailableError(f"Responses API: {error.get('message') or event['type']}")
+    raise ModelUnavailableError("Responses API 未返回完整结果")
 
 
 def _text(output):
@@ -81,11 +96,11 @@ class AstraDetector(StereoGrounder):
     remote = True
     model_name = MODEL
     source = "astra_stereo"
-    default_url = f"http://{CCS[0]}:{CCS[1]}/v1"
+    default_url = BASE_URL
 
     def health(self):
         try:
-            with socket.create_connection(CCS, timeout=1):
+            with socket.create_connection(endpoint(), timeout=1):
                 return {"status": "ok", "model": MODEL}
         except OSError:
             return None

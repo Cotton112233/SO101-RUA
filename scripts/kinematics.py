@@ -11,8 +11,8 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-PROJECT = Path(__file__).resolve().parents[1]
-MODEL = PROJECT.parent / "outputs/diffusion-alignment/20261125-final-105k/so101_new_calib.xml"
+from rua_config import MODEL, PROJECT, record_path
+
 JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll")
 BODIES = ("base", "shoulder", "upper_arm", "lower_arm", "wrist", "gripper")
 SITE = "gripperframe"
@@ -393,10 +393,13 @@ def _self_test() -> None:
     _, frozen = ve.read(ve.FROZEN)
     cached = frozen["cached"]
     offs = midpoint_offsets_deg(cached)
-    assert np.allclose(offs, [2.418, 2.374, -6.374, -0.967, 0.0], atol=0.01), f"Unexpected offsets: {offs}"
+    for name, offset in zip(JOINTS, offs, strict=True):
+        limits = cached[name]
+        centered_ticks = (limits["range_min"] + limits["range_max"]) / 2 - offset * 4095 / 360
+        assert np.isclose(centered_ticks, 2047.5), f"Unexpected midpoint for {name}"
     assert np.allclose(model_to_lerobot_deg(lerobot_to_model_deg([1, -2, 3, -4, 5], cached), cached), [1, -2, 3, -4, 5])
 
-    p9c = PROJECT / "diagnostics/powered/powered_20261212_202223_913563.json"
+    p9c = record_path("powered")
     d9c = json.loads(p9c.read_text(encoding="utf-8"))
     _, poses, _ = ar.geometry()
     rows = [dict(r, q_deg=lerobot_to_model_deg(r["q_deg"], cached).tolist()) for r in d9c["holdout"]]

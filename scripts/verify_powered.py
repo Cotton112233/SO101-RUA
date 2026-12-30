@@ -27,6 +27,7 @@ import yaml
 
 import arm_registration as ar
 from check_joints import LABELS, NAMES, PROJECT, ROOT
+from rua_config import record_path
 import powered_samples
 import verify_elbow
 
@@ -499,7 +500,7 @@ def self_test() -> None:
     assert p4 and t4 == aligned_lead and m4 is not None and "跳变" in m4
 
     # Verify powered_samples.stationary() + verify_elbow.compare() in memory using 09B holdout geometry.
-    _, test_data = verify_elbow.read(PROJECT / "diagnostics/elbow_validation/test_20261212_200343_882289.json")
+    _, test_data = verify_elbow.read(record_path("elbow"))
     holdout = test_data["holdout"]
     assert len(holdout) == powered_samples.COUNT
     syn_rows = []

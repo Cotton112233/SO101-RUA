@@ -1,8 +1,8 @@
 # GeoGrasp · SO-101 RUA
 
-**[启动指南](启动指南.md)** · [标定与预览](tools/README.md) · [运行记录](diagnostics/astra_runs/) · [历史归档](archive/README.md)
+**[启动指南](启动指南.md)** · [标定与预览](tools/README.md) · [配置示例](rua.example.json)
 
-本项目研究 Robot Use Agent（RUA）。用户用自然语言描述目标，Astra 根据现场画面和末端反馈逐步操控 SO-101。项目保留 GeoGrasp 目录名，现有命令和标定路径继续有效。
+本项目研究 Robot Use Agent（RUA）。用户用自然语言描述目标，Astra 根据现场画面和末端反馈逐步操控 SO-101。运行前请按启动指南配置模型服务、相机、机械臂模型和本地标定。
 
 ## 一轮任务怎样执行
 
@@ -22,13 +22,13 @@
 
 ## 目录
 
-- [tools/](tools/README.md) 收纳标定、关节检查、运动学回放和 MuJoCo 预览入口。标定参数在 [calibration/](calibration/)，标定板在 [boards/](boards/)。
-- [diagnostics/](diagnostics/) 保存运行记录、标定采样和回放数据。Astra 每次会话的记录为 `astra_runs/<会话>/brain_episodes.jsonl`。
+- [tools/](tools/README.md) 收纳标定、关节检查、运动学回放和 MuJoCo 预览入口。标定参数在 `calibration/`，标定板在 [boards/](boards/)。
+- `diagnostics/` 保存运行记录、标定采样和回放数据。Astra 每次会话的记录为 `astra_runs/<会话>/brain_episodes.jsonl`。
 - [sim/](sim/) 保存 MuJoCo 预览场景。[tests/](tests/) 包含离线回归用例，部分旧用例仍按早期接口编写。
-- [archive/](archive/README.md) 保留已退出主流程的实验、脚本和交接材料。
+- `rua.local.json`、`calibration/`、`diagnostics/` 和 `archive/` 仅保留在本地。
 
 ## 提交前密钥检查
 
-本机已启用 [Gitleaks 提交钩子](.githooks/pre-commit)。在新的 Windows x64 克隆中，从仓库根目录运行一次 `./tools/setup-gitleaks.ps1`。安装脚本会校验下载文件的 SHA-256，仅修改本仓库的 Git 设置。
+在 Windows x64 上启用 [Gitleaks 提交钩子](.githooks/pre-commit)，请从仓库根目录运行 `./tools/setup-gitleaks.ps1`。安装脚本会校验下载文件的 SHA-256，仅修改本仓库的 Git 设置。
 
-提交前自动扫描已暂存的改动。也可用 `git hook run pre-commit` 手动检查。发现疑似密钥时，移除明文并重新暂存。真实凭据继续由 CC Switch 管理。本地标定、运行日志和归档默认不提交。
+提交前自动扫描已暂存的改动。也可用 `git hook run pre-commit` 手动检查。发现疑似密钥时，移除明文并重新暂存。API 密钥通过环境变量提供，勿写入示例配置。

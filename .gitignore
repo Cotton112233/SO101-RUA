@@ -2,6 +2,7 @@
 /diagnostics/
 /calibration/
 /archive/
+/sim/so101_new_calib.xml
 /sim/preview_*.png
 __pycache__/
 *.py[cod]

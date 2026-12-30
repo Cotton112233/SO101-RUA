@@ -14,9 +14,9 @@ from pathlib import Path
 import yaml
 from lerobot.motors import Motor, MotorCalibration, MotorNormMode, SerialMotorsBus
 
-PROJECT = Path(__file__).resolve().parents[1]
+from rua_config import MODEL, PROJECT
+
 ROOT = PROJECT.parent
-MODEL = ROOT / "outputs/diffusion-alignment/20261125-final-105k/so101_new_calib.xml"
 NAMES = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper")
 LABELS = ("底座旋转", "肩部俯仰", "肘部屈伸", "腕部俯仰", "腕部旋转", "夹爪开度")
 

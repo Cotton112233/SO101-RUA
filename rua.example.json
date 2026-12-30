@@ -1,0 +1,17 @@
+{
+  "astra_base_url": "",
+  "astra_model": "",
+  "model_xml": "sim/so101_new_calib.xml",
+  "cameras": {
+    "world": "",
+    "aux": "",
+    "wrist": ""
+  },
+  "records": {
+    "powered": "diagnostics/powered/powered.json",
+    "validation": "diagnostics/powered/reg_validation.json",
+    "elbow": "diagnostics/elbow_validation/test.json",
+    "red_on_green": "diagnostics/vertical_stack/red_on_green",
+    "blue_on_red": "diagnostics/vertical_stack/blue_on_red"
+  }
+}

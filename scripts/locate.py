@@ -30,8 +30,10 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageTk
 
-VID_PID = {"world": "vid_32e6&pid_9221", "aux": "vid_05a3&pid_9230",
-           "wrist": "vid_32e6&pid_9005"}
+from rua_config import LOCAL
+
+VID_PID = {role: LOCAL.get("cameras", {}).get(role, "").strip().lower()
+           for role in ("world", "aux", "wrist")}
 
 BOARDS = {
     "v1": {
@@ -75,6 +77,8 @@ def board_tags(board: str = "v1") -> dict[int, np.ndarray]:
 
 def dshow_index(role):
     """只枚举 DirectShow 视频输入的设备路径，不打开无关相机。"""
+    if not VID_PID[role] or list(VID_PID.values()).count(VID_PID[role]) != 1:
+        raise RuntimeError(f"请在 rua.local.json 为 cameras.{role} 设置唯一的 USB 设备路径标识")
     if sys.platform != "win32":
         raise RuntimeError("Live device selection requires Windows. Use --image for a file.")
     ptr, u32 = ct.c_void_p, ct.c_uint32

@@ -686,6 +686,13 @@ def main() -> None:
     parser.add_argument("--json", action="store_true", help="以 JSON 格式输出结果")
     args = parser.parse_args()
 
+    if args.astra:
+        from astra import AstraChatClient, REASONING_EFFORT, endpoint
+        try:
+            endpoint()
+        except (ModelUnavailableError, ValueError) as exc:
+            parser.error(str(exc))
+
     embedded_server: RobotServer | None = None
     if args.robot_url:
         robot_client: InProcessRobotClient | HttpRobotClient = HttpRobotClient(args.robot_url)
@@ -700,7 +707,6 @@ def main() -> None:
         robot_client = InProcessRobotClient(embedded_server)
 
     if args.astra:
-        from astra import AstraChatClient, REASONING_EFFORT
         llm_client = AstraChatClient()
     else:
         llm_client = QwenChatClient(
@@ -728,7 +734,7 @@ def main() -> None:
         flywheel_dir=flywheel_path,
     )
     if args.astra and not args.json:
-        print(f"CCS 0.12F | {llm_client.model} | {args.robot_url or args.mode} | 推理 {REASONING_EFFORT} | "
+        print(f"Astra | {llm_client.model} | {args.robot_url or args.mode} | 推理 {REASONING_EFFORT} | "
               f"历史压缩起点 {brain.history_chars} 字符 | 近期 {brain.history_tail} 条 | "
               f"图像 {brain.keep_latest_images if brain.enable_vision else 0} 组 | 日志 {flywheel_path}", flush=True)
 

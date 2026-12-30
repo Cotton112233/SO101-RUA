@@ -488,9 +488,9 @@ def launch_interactive(out_xml: Path) -> None:
     print("提示：按 [ / ] 切换 world_cam / aux_cam / overview，左侧 Simulation -> Keyframes 可切换抓放与 Top-3 候选姿态。")
     cmd = (
         "DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir "
-        f"/home/cotton/.local/mujoco/mujoco-3.13.0/bin/simulate '{wsl_xml}'"
+        '"${MUJOCO_SIMULATE:-$HOME/.local/mujoco/mujoco-3.13.0/bin/simulate}" "$1"'
     )
-    subprocess.run(["wsl", "bash", "-c", cmd], check=False)
+    subprocess.run(["wsl", "bash", "-c", cmd, "simulate", wsl_xml], check=False)
 
 
 def main() -> None:

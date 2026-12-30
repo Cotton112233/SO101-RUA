@@ -27,6 +27,7 @@ import grasp_demo as gd
 import kinematics as kin
 import locate as loc
 from register_arm import save
+from rua_config import record_path
 import verify_powered as vp
 
 REG_PATH = PROJECT / "calibration" / "arm_registration.json"
@@ -255,6 +256,10 @@ def run_auto_calibrate(*, dry_run: bool = False, speed_deg_s: float = 28.0) -> d
             print(f"  {p['name']:18s} xyz={p['xyz_mm']} p={p['pitch_deg']}° r={p['roll_deg']}° margin={p['margin_deg']}° cams={p['cam_uvs']}")
         return {"dry_run": True, "cal_count": len(planned_cal), "ver_count": len(planned_ver)}
 
+    # Require the selected comparison runs before opening any hardware.
+    p9c = json.loads(record_path("powered").read_text(encoding="utf-8"))["holdout"]
+    p9d = json.loads(record_path("validation").read_text(encoding="utf-8"))["holdout"]
+
     from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
 
     cached = reg["cached"]
@@ -319,8 +324,6 @@ def run_auto_calibrate(*, dry_run: bool = False, speed_deg_s: float = 28.0) -> d
         auto_only = _fit_with_loocv(captured, base_offsets, poses)
 
         # Candidate B: Combine previous 09C + 09D powered poses + new autonomous poses (0 extra joint params)
-        p9c = json.loads((PROJECT / "diagnostics/powered/powered_20261212_202223_913563.json").read_text(encoding="utf-8"))["holdout"]
-        p9d = json.loads((PROJECT / "diagnostics/powered/reg_validation_20261212_204719_460510.json").read_text(encoding="utf-8"))["holdout"]
         combined_rows = list(p9c) + list(p9d) + list(captured)
         comb_res = _fit_with_loocv(combined_rows, base_offsets, poses)
         comb_fit = comb_res["fit"]
@@ -697,8 +700,8 @@ def apply_joint_ba_from_report(report_path: Path) -> dict:
     pose_world = loc.solve_plane_pose(world_plane)
     pose_aux_base = loc.solve_plane_pose(orig_aux_plane)
 
-    p9c = json.loads((PROJECT / "diagnostics/powered/powered_20261212_202223_913563.json").read_text(encoding="utf-8"))["holdout"]
-    p9d = json.loads((PROJECT / "diagnostics/powered/reg_validation_20261212_204719_460510.json").read_text(encoding="utf-8"))["holdout"]
+    p9c = json.loads(record_path("powered").read_text(encoding="utf-8"))["holdout"]
+    p9d = json.loads(record_path("validation").read_text(encoding="utf-8"))["holdout"]
     base_offsets = kin.midpoint_offsets_deg(reg["cached"])
 
     jba = solve_joint_ba_with_aux_tilt(

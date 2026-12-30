@@ -1350,7 +1350,7 @@ def serve_mcp_stdio(robot: RobotServer) -> None:
 # ---------------------------------------------------------------------------
 
 def add_vision_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--astra", action="store_true", help="用 CC Switch 0.12F 的 GPT-6.3 Astra 做双目识别和对话")
+    parser.add_argument("--astra", action="store_true", help="用 rua.local.json 配置的多模态 Responses API 做双目识别和对话")
     parser.add_argument("--dino-url", default=None,
                         help=f"Grounding DINO 双目物体定位服务（默认 {DEFAULT_DINO_URL}）")
     parser.add_argument("--florence-url", default=None,
@@ -1401,7 +1401,8 @@ def build_robot_server(
             dino_url = DEFAULT_DINO_URL
     detector = None
     if astra:
-        from astra import AstraDetector
+        from astra import AstraDetector, endpoint
+        endpoint()
         detector = AstraDetector()
     elif florence_url:
         detector = Florence2Client(florence_url)

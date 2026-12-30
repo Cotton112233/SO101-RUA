@@ -19,16 +19,19 @@ from handoff import observe_exit, placement_evidence
 from live_backend import HIGH_STANDBY_LR5, LiveBackendAdapter
 from live_backend import BODY
 from scene_manager import SceneManager
+from rua_config import record_path
 from world_view import WorldFeed, WorldView, fuse_window
 
 
 class TestWorldHandoff(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        try:
+            cls.first = record_path("red_on_green")
+            cls.second = record_path("blue_on_red")
+        except FileNotFoundError as exc:
+            raise unittest.SkipTest(str(exc)) from exc
         cls.reg, cls.planes, cls.poses = high.setup()
-        root = ROOT / "diagnostics" / "vertical_stack"
-        cls.first = root / "20261214_175409_893678_red_on_green"
-        cls.second = root / "20261214_175539_580978_blue_on_red"
         cls.reports = [json.loads((p / "report.json").read_text(encoding="utf8"))
                        for p in (cls.first, cls.second)]
 
